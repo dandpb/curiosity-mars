@@ -1,0 +1,20 @@
+{
+  "name": "curiosity-mars",
+  "version": "1.0.0",
+  "description": "Interactive 3D Curiosity rover scene on Mars (single standalone HTML file)",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/run.mjs",
+    "smoke": "node test/smoke.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.2",
+    "three": "^0.180.0"
+  },
+  "private": true
+}

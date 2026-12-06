@@ -1,0 +1,22 @@
+// Default (non-test) mode check: the live render loop must run with no console errors.
+import { chromium } from 'playwright-core';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+import { statSync } from 'node:fs';
+const EXE = 'C:/Users/Daniel/AppData/Local/ms-playwright/chromium-1254/chrome-win64/chrome.exe';
+const browser = await chromium.launch({ executablePath: EXE, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--disable-gpu-vsync'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [], requests = [];
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', e => errors.push('PAGEERROR ' + e.message));
+page.on('request', r => requests.push(r.url()));
+const url = pathToFileURL(path.resolve('dist/curiosity-mars.html')).href;
+await page.goto(url);
+await page.waitForFunction(() => window.__CURIOSITY__ && window.__CURIOSITY__.ready, null, { timeout: 180000 });
+const a = await page.evaluate(() => { const c = window.__CURIOSITY__; return { calls: c.stats().calls, tris: c.stats().triangles }; });
+await page.mouse.click(700, 420);
+await page.waitForTimeout(4000);
+const b = await page.evaluate(() => { const c = window.__CURIOSITY__; return { active: c.driver.active, x: c.rover.state.x, z: c.rover.state.z, calls: c.stats().calls }; });
+const external = requests.filter(u => !u.startsWith('file:') && !u.startsWith('data:') && !u.startsWith('blob:'));
+console.log(JSON.stringify({ bytes: statSync('dist/curiosity-mars.html').size, first: a, afterClick: b, moved: Math.hypot(b.x, b.z) > 0.02, errors, requests: requests.length, external }, null, 1));
+await browser.close();

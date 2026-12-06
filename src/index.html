@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curiosity on Mars: interactive 3D rover</title>
+<!-- Single self-contained file. Rendering uses three.js (MIT License, (c) three.js authors), bundled inline. -->
+<style>
+:root{--bg:rgba(20,15,12,.78);--line:rgba(255,222,190,.18);--fg:#f4ebe2;--mut:#cdb9a6;--acc:#8fe9ff;--warn:#ffb86b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1c130e;overflow:hidden;font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:var(--fg)}
+#app{position:fixed;inset:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none;cursor:crosshair}
+button{font:inherit;color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:6px;padding:5px 8px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.16)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:rgba(143,233,255,.2);border-color:var(--acc)}
+button:disabled{opacity:.45;cursor:default}
+h1{font-size:17px;margin:0;letter-spacing:.2px}
+h2{font-size:12px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+p{margin:6px 0}
+#title{position:absolute;left:296px;top:12px;right:12px;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#title p{margin:2px 0 0;color:#f8e9da}
+#panel{position:absolute;left:12px;top:12px;width:272px;max-height:calc(100% - 168px);overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+#tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:1}
+#tabs button{flex:1;border:0;border-radius:0;background:none;padding:8px 2px;color:var(--mut)}
+#tabs button.on{color:var(--fg);box-shadow:inset 0 -2px 0 var(--acc);background:rgba(143,233,255,.08)}
+.tab{display:none;padding:10px 12px 12px}
+.tab.on{display:block}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.row button{flex:1 1 auto}
+label.slider{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center;margin:7px 0}
+label.slider span{grid-column:1}
+label.slider output{grid-column:2;font-variant-numeric:tabular-nums;color:var(--acc)}
+label.slider input{grid-column:1 / span 2;width:100%;accent-color:var(--acc)}
+.hint{color:var(--mut);font-size:12px}
+#driveStatus{font-weight:600;margin-bottom:6px}
+#partsList{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-height:210px;overflow:auto;margin-bottom:8px}
+#partsList button{text-align:left;padding:4px 6px;font-size:12px}
+#partDetail{min-height:54px;color:#f1e2d3;margin-bottom:8px}
+#telemetry{position:absolute;left:12px;bottom:12px;width:272px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+#telemetry b{color:var(--mut);font-weight:500}
+.wheels{display:inline-flex;gap:4px;vertical-align:middle}
+.wheels i{width:11px;height:11px;border-radius:50%;border:1px solid var(--line);background:#4bd08a}
+.wheels i.off{background:#e0563f}
+#seqbar{position:absolute;left:296px;right:348px;bottom:12px;display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+#seqbar button{padding:4px 9px}
+#seqScrub{flex:1;min-width:60px;accent-color:var(--acc)}
+#seqPhase{min-width:150px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#seqTime{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+#pip{position:absolute;right:12px;bottom:12px;width:min(324px,28vw);aspect-ratio:4/3;border:1px solid rgba(255,255,255,.45);border-radius:6px;overflow:hidden;touch-action:none;cursor:grab;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+#pip .head{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:center;padding:4px 6px;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,0));font-size:12px}
+#pip .head button{padding:2px 7px;font-size:12px}
+#pip .foot{position:absolute;left:6px;bottom:4px;font-size:11px;color:#f4e6d8;text-shadow:0 1px 2px #000;pointer-events:none}
+#labels{position:absolute;inset:0;pointer-events:none;display:none}
+#labels.on{display:block}
+.pin{position:absolute;left:0;top:0;margin:-9px 0 0 8px;padding:1px 6px;font-size:11px;border-radius:9px;background:rgba(10,8,7,.72);border:1px solid rgba(143,233,255,.55);pointer-events:auto;white-space:nowrap}
+.pin::before{content:"";position:absolute;left:-9px;top:7px;width:8px;height:1px;background:var(--acc)}
+.pin.on{background:rgba(31,111,134,.9)}
+#tip{position:absolute;left:0;top:0;display:none;padding:3px 8px;border-radius:6px;background:rgba(10,8,7,.88);border:1px solid var(--line);pointer-events:none;white-space:nowrap;z-index:5}
+#toast{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:7px 14px;border-radius:8px;background:rgba(10,8,7,.9);border:1px solid var(--warn);opacity:0;transition:opacity .25s;pointer-events:none;max-width:80%;text-align:center}
+#toast.on{opacity:1}
+#fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#1c130e}
+#fallback[hidden]{display:none}
+#app.placing #gl{cursor:cell}
+#app.embed #title p,#app.embed #telemetry{display:none}
+#app.embed #title{left:12px;top:auto;bottom:150px}
+#app.ui-off>*:not(#gl):not(#labels){display:none!important}
+@media (max-width:860px){
+  #title{left:12px;top:auto;bottom:calc(40% + 60px)}
+  #panel{left:8px;right:8px;top:auto;bottom:52px;width:auto;max-height:40%}
+  #telemetry{display:none}
+  #seqbar{left:8px;right:8px;bottom:8px}
+  #seqPhase{min-width:0}
+  #pip{width:38vw;right:8px;bottom:auto;top:8px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" tabindex="0" aria-label="3D scene of the Curiosity rover on Mars. Click the terrain to drive."></canvas>
+  <div id="labels"></div>
+  <div id="tip" role="tooltip"></div>
+  <div id="title"><h1>Curiosity on Mars</h1><p>Click the terrain to drive there. Drag to orbit, scroll to zoom, right-drag to pan.</p></div>
+  <div id="panel" role="region" aria-label="Rover controls">
+    <div id="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="drive" class="on">Drive</button>
+      <button type="button" role="tab" data-tab="mast">Mast</button>
+      <button type="button" role="tab" data-tab="arm">Arm</button>
+      <button type="button" role="tab" data-tab="parts">Parts</button>
+      <button type="button" role="tab" data-tab="view">View</button>
+    </div>
+    <div class="tab on" id="tab-drive" role="tabpanel">
+      <h2>Drive</h2>
+      <div id="driveStatus">Idle: click the terrain to drive</div>
+      <div class="row"><button type="button" id="btnStop">Stop</button><button type="button" id="btnSite">Go to drill site</button></div>
+      <div class="row"><button type="button" id="btnSeq">Replay drill sequence</button></div>
+      <p class="hint">Keys: W A S D or arrows to drive, Space plays or pauses the drill sequence.</p>
+      <h2 style="margin-top:12px">What to try</h2>
+      <p class="hint">Click the hillside to watch the rocker-bogie keep all six wheels on the ground. Open Mast to aim the head camera, Arm to place a tool on a rock, Parts to identify hardware.</p>
+    </div>
+    <div class="tab" id="tab-mast" role="tabpanel">
+      <h2>Mast camera</h2>
+      <label class="slider"><span>Azimuth</span><output id="mastAzOut">0&deg;</output><input type="range" id="mastAz" min="-180" max="180" step="1" value="0" aria-label="Mast azimuth"></label>
+      <label class="slider"><span>Elevation</span><output id="mastElOut">-8&deg;</output><input type="range" id="mastEl" min="-90" max="90" step="1" value="-8" aria-label="Mast elevation"></label>
+      <div class="row"><button type="button" id="mastAhead">Ahead</button><button type="button" id="mastDrill">Drill site</button><button type="button" id="mastArm">Arm</button></div>
+      <div class="row"><button type="button" id="mastFull">Full-screen mast view</button></div>
+      <p class="hint">Drag inside the inset to aim. The head slews 360&deg; in azimuth and from nadir to zenith in elevation.</p>
+    </div>
+    <div class="tab" id="tab-arm" role="tabpanel">
+      <h2>Robotic arm</h2>
+      <div class="row" id="armTools">
+        <button type="button" data-tool="drill" class="on">Drill</button><button type="button" data-tool="mahli">MAHLI</button><button type="button" data-tool="apxs">APXS</button><button type="button" data-tool="drt">Brush</button>
+      </div>
+      <div class="row"><button type="button" id="armStow">Stow</button><button type="button" id="armReady">Ready</button></div>
+      <div class="row"><button type="button" id="armPlace">Place tool on click</button><button type="button" id="armDrill" disabled>Drill</button></div>
+      <label class="slider"><span>Shoulder azimuth</span><output></output><input type="range" data-joint="0" min="-180" max="180" step="1" aria-label="Shoulder azimuth"></label>
+      <label class="slider"><span>Shoulder elevation</span><output></output><input type="range" data-joint="1" min="-77" max="100" step="1" aria-label="Shoulder elevation"></label>
+      <label class="slider"><span>Elbow</span><output></output><input type="range" data-joint="2" min="-169" max="169" step="1" aria-label="Elbow"></label>
+      <label class="slider"><span>Wrist</span><output></output><input type="range" data-joint="3" min="-169" max="169" step="1" aria-label="Wrist"></label>
+      <label class="slider"><span>Turret</span><output></output><input type="range" data-joint="4" min="-175" max="175" step="1" aria-label="Turret"></label>
+    </div>
+    <div class="tab" id="tab-parts" role="tabpanel">
+      <h2>Components</h2>
+      <div id="partsList"></div>
+      <div id="partDetail">Click a part on the rover or in the list.</div>
+      <div class="row"><button type="button" id="labelsToggle">Show labels</button></div>
+    </div>
+    <div class="tab" id="tab-view" role="tabpanel">
+      <h2>Camera</h2>
+      <div class="row" id="viewPresets">
+        <button type="button" data-view="overview">Overview</button><button type="button" data-view="wheels">Wheels</button><button type="button" data-view="suspension">Suspension</button><button type="button" data-view="mast">Mast head</button>
+        <button type="button" data-view="arm">Arm and turret</button><button type="button" data-view="drill">Drill</button><button type="button" data-view="deck">Deck</button><button type="button" data-view="slope">Wide</button><button type="button" data-view="horizon">Horizon</button>
+      </div>
+      <div class="row"><button type="button" id="viewStow">Stow arm</button></div>
+      <h2 style="margin-top:10px">Display</h2>
+      <div class="row"><button type="button" id="shadowToggle" class="on">Shadows</button></div>
+      <p class="hint">Keys 1 to 9 pick a camera, L toggles labels.</p>
+    </div>
+  </div>
+  <div id="telemetry" aria-hidden="true"></div>
+  <div id="seqbar" role="group" aria-label="Drill sequence">
+    <button type="button" id="seqPlay" aria-label="Play sequence">&#9654;</button>
+    <button type="button" id="seqReplay" aria-label="Replay sequence">&#8634;</button>
+    <input type="range" id="seqScrub" min="0" max="1000" value="0" aria-label="Sequence position">
+    <span id="seqPhase">Replay: approach, drill, retract</span>
+    <span id="seqTime"></span>
+  </div>
+  <div id="pip" aria-label="Mast camera inset">
+    <div class="head"><span id="pipTitle">Mast camera</span><span><button type="button" id="pipToggle">Expand</button> <button type="button" id="pipClose" aria-label="Hide inset">&times;</button></span></div>
+    <div class="foot">drag to aim</div>
+  </div>
+  <div id="toast" role="status"></div>
+  <div id="fallback" hidden><div><h1>Curiosity on Mars</h1><p>This scene needs WebGL, which is not available in this browser or frame.</p></div></div>
+</div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>
