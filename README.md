@@ -2,7 +2,13 @@
 
 Cena 3D interativa do rover Curiosity em Marte, entregue em um único arquivo HTML autossuficiente: three.js embutido, zero requisições externas.
 
-**Demo online:** https://1qh6qb1brpzwq.space.mcode.io
+## Demo online
+
+**▶ [Abrir a cena no navegador](https://1qh6qb1brpzwq.space.mcode.io)**
+
+<https://1qh6qb1brpzwq.space.mcode.io>
+
+Não precisa instalar nada: a página abre direto, com three.js embutido e sem requisições externas.
 
 ## O que há na cena
 
